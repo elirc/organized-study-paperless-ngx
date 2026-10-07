@@ -65,7 +65,7 @@ Then: write a second version of the same test using `assertNumQueries(4)` (Djang
 
 ## Exercise 5.5 — Security Review
 
-Read the `execute_webhook_action` function in [src/documents/workflows/actions.py](../src/documents/workflows/actions.py). Write a short security review (1-2 pages) covering:
+Read the `execute_webhook_action` function in [src/documents/workflows/actions.py](../../src/documents/workflows/actions.py). Write a short security review (1-2 pages) covering:
 
 1. What the function does
 2. The SSRF attack vector (with a specific example: what URL would an attacker configure, and what data could they access?)

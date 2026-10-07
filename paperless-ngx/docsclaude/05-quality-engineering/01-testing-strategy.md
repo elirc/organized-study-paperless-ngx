@@ -62,7 +62,7 @@ For tests that need `on_commit` callbacks to fire, use `@pytest.mark.django_db(t
 
 The `settings` fixture (from `pytest_django.fixtures.SettingsWrapper`) patches Django settings for the duration of a single test:
 
-[src/documents/tests/conftest.py:53-61](../src/documents/tests/conftest.py#L53-L61):
+[src/documents/tests/conftest.py:53-61](../../src/documents/tests/conftest.py#L53-L61):
 ```python
 @pytest.fixture()
 def _media_settings(paperless_dirs: PaperlessDirs, settings) -> None:
@@ -77,7 +77,7 @@ Settings changes are rolled back after the test. This is safe. However, it only 
 
 ## The `paperless_dirs` / `_media_settings` Fixture Pattern
 
-[src/documents/tests/conftest.py:38-61](../src/documents/tests/conftest.py#L38-L61) — the standard test setup for any test that touches the file system:
+[src/documents/tests/conftest.py:38-61](../../src/documents/tests/conftest.py#L38-L61) — the standard test setup for any test that touches the file system:
 
 1. `paperless_dirs` creates a `PaperlessDirs` struct pointing at `tmp_path` subdirectories
 2. `_media_settings` patches Django settings to point at those temp dirs
@@ -89,7 +89,7 @@ The `PaperlessDirs` struct uses `frozen=True, slots=True` — it's immutable and
 
 ## The `sample_doc` Fixture
 
-[src/documents/tests/conftest.py:65-95](../src/documents/tests/conftest.py#L65-L95) — creates a `Document` model instance with real files in the temp directories. The checksums are hardcoded to match the actual sample files.
+[src/documents/tests/conftest.py:65-95](../../src/documents/tests/conftest.py#L65-L95) — creates a `Document` model instance with real files in the temp directories. The checksums are hardcoded to match the actual sample files.
 
 This fixture is used for tests that need to simulate a document that exists on disk. If you use `DocumentFactory()` alone (no `sample_doc`), the document has no files on disk — any code that tries to open the file will fail.
 

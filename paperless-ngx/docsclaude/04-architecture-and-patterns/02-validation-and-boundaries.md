@@ -46,7 +46,7 @@ serializer.save()  # only validated_data reaches the DB
 
 The consumer's first validation is MIME type detection:
 
-[src/documents/consumer.py:427-475](../src/documents/consumer.py#L427-L475):
+[src/documents/consumer.py:427-475](../../src/documents/consumer.py#L427-L475):
 ```python
 mime_type = magic.from_file(self.working_copy, mime=True)
 
@@ -68,7 +68,7 @@ The validation is "fail-closed": if no parser supports the MIME type, the docume
 
 ## The `ConsumerPreflightPlugin`: Early Rejection
 
-[src/documents/consumer.py](../src/documents/consumer.py) — `ConsumerPreflightPlugin` runs first and checks:
+[src/documents/consumer.py](../../src/documents/consumer.py) — `ConsumerPreflightPlugin` runs first and checks:
 - Does the file exist?
 - Is the file accessible?
 - Is it a duplicate (checksum already exists)?
@@ -97,7 +97,7 @@ This is the "enriched error object" pattern: instead of raising a generic except
 
 ## Validation in Serializers: The `CustomFieldSerializer` Example
 
-[src/documents/serialisers.py:723-780](../src/documents/serialisers.py#L723-L780) shows multi-level validation for custom fields:
+[src/documents/serialisers.py:723-780](../../src/documents/serialisers.py#L723-L780) shows multi-level validation for custom fields:
 
 1. `data_type` must be a valid `FieldDataType` choice
 2. If `data_type == SELECT`, `extra_data.select_options` must be a non-empty list with non-empty labels
@@ -130,7 +130,7 @@ The codebase does not validate:
 - Content of the OCR output (any text is accepted, including garbage from bad scans)
 - Workflow template strings (syntax errors in `parse_w_workflow_placeholders` are caught at render time, not at save time)
 
-The last one is worth noting: a workflow action with a malformed title template (`{{ title | undefinedfilter }}`) would fail silently at render time, leaving the document with an unmodified title. The `except Exception` fallback in [src/documents/workflows/mutations.py:56-60](../src/documents/workflows/mutations.py#L56-L60) catches the error but doesn't surface it to the user.
+The last one is worth noting: a workflow action with a malformed title template (`{{ title | undefinedfilter }}`) would fail silently at render time, leaving the document with an unmodified title. The `except Exception` fallback in [src/documents/workflows/mutations.py:56-60](../../src/documents/workflows/mutations.py#L56-L60) catches the error but doesn't surface it to the user.
 
 ---
 
@@ -147,7 +147,7 @@ The last one is worth noting: a workflow action with a malformed title template 
 
 ## Drills
 
-1. Find `ConsumerPreflightPlugin` in [src/documents/consumer.py](../src/documents/consumer.py). What checks does it perform? For each check, what is the failure mode if the check is skipped?
+1. Find `ConsumerPreflightPlugin` in [src/documents/consumer.py](../../src/documents/consumer.py). What checks does it perform? For each check, what is the failure mode if the check is skipped?
 
 2. The duplicate file check uses a SHA-256 checksum. Under what circumstances could two identical files have different checksums? (Hint: think about file encoding, BOM, CRLF/LF, metadata.)
 
@@ -155,4 +155,4 @@ The last one is worth noting: a workflow action with a malformed title template 
 
 4. The `CustomFieldSerializer.validate()` auto-generates option IDs. If a client sends a `PATCH` to update a SELECT field with new options that include some existing options (with IDs) and some new options (without IDs), does the validator generate new IDs for the new options while preserving the existing ones? Trace the code.
 
-5. Find the mail ingestion code in [src/paperless_mail/mail.py](../src/paperless_mail/mail.py). What validation does it perform on incoming emails before handing them to the consumer? What email-specific attacks does it protect against (e.g., malformed headers, oversized attachments)?
+5. Find the mail ingestion code in [src/paperless_mail/mail.py](../../src/paperless_mail/mail.py). What validation does it perform on incoming emails before handing them to the consumer? What email-specific attacks does it protect against (e.g., malformed headers, oversized attachments)?

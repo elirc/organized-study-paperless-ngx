@@ -74,7 +74,7 @@ This schedule is tight. A disciplined junior spending 2–3 hours per weekday an
 
 **File references** link directly to source with line ranges:
 ```
-[src/documents/consumer.py:408-500](src/documents/consumer.py#L408-L500)
+[src/documents/consumer.py:408-500](../src/documents/consumer.py#L408-L500)
 ```
 Open the link in your IDE. If the line numbers have drifted since this was written, find the function by name — the code is more stable than the line numbers.
 

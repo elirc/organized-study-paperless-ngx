@@ -6,7 +6,7 @@ This file is a practical guide for writing new tests in this specific codebase. 
 
 ## Factory Boy Factories
 
-[src/documents/tests/factories.py](../src/documents/tests/factories.py) provides Factory Boy factories for the main models:
+[src/documents/tests/factories.py](../../src/documents/tests/factories.py) provides Factory Boy factories for the main models:
 
 | Factory | Model | Key customizable fields |
 |---|---|---|

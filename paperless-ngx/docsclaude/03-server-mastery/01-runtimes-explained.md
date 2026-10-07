@@ -33,7 +33,7 @@ Granian runs paperless-ngx as ASGI. This is necessary because Django Channels us
 
 Granian starts multiple worker processes. Each process has its own Django application instance, its own database connection pool, and its own in-memory state. Requests are distributed across workers by the OS.
 
-**Critical implication:** There is no shared in-memory state between Granian workers. Django's `LocMemCache` (used in tests) would have N separate caches in production — one per worker. The production cache backend must be Redis or Memcached. Check [src/paperless/settings/__init__.py](../src/paperless/settings/__init__.py) for `PAPERLESS_CACHE_BACKEND`.
+**Critical implication:** There is no shared in-memory state between Granian workers. Django's `LocMemCache` (used in tests) would have N separate caches in production — one per worker. The production cache backend must be Redis or Memcached. Check [src/paperless/settings/__init__.py](../../src/paperless/settings/__init__.py) for `PAPERLESS_CACHE_BACKEND`.
 
 Each Celery worker process is also separate. A classifier model loaded in worker 1 is not available in worker 2. Each worker loads its own copy.
 
@@ -43,7 +43,7 @@ Each Celery worker process is also separate. A classifier model loaded in worker
 
 ## The ASGI Application
 
-[src/paperless/asgi.py](../src/paperless/asgi.py) defines the ASGI application. Django Channels' `ProtocolTypeRouter` routes connections:
+[src/paperless/asgi.py](../../src/paperless/asgi.py) defines the ASGI application. Django Channels' `ProtocolTypeRouter` routes connections:
 
 ```python
 # Approximate — verify in asgi.py
@@ -77,7 +77,7 @@ In production (Docker):
 - Redis is a dedicated service container
 - PostgreSQL or SQLite is the database
 
-The Docker Compose file at [docker/compose.yml](../docker/compose.yml) (or equivalent) shows how these services are wired together.
+The Compose files under [docker/compose/](../../docker/compose/) (e.g. `docker-compose.postgres.yml`, `docker-compose.sqlite-tika.yml`) show how these services are wired together.
 
 ---
 
@@ -102,11 +102,11 @@ In practice, Granian workers don't share model instances because each request ru
 
 ## Drills
 
-1. Open [src/paperless/asgi.py](../src/paperless/asgi.py). What protocols does the application handle? If you added SSE (Server-Sent Events) support, which protocol type would you add?
+1. Open [src/paperless/asgi.py](../../src/paperless/asgi.py). What protocols does the application handle? If you added SSE (Server-Sent Events) support, which protocol type would you add?
 
 2. The test suite uses `PAPERLESS_CHANNELS_BACKEND = "channels.layers.InMemoryChannelLayer"`. Why does this work for tests but not for multi-worker production? What would happen if a test ran with multiple Granian workers?
 
-3. Find `PAPERLESS_CACHE_BACKEND` in [src/paperless/settings/__init__.py](../src/paperless/settings/__init__.py). What is the default? What happens if you forget to set Redis as the cache backend and deploy with multiple Granian workers?
+3. Find `PAPERLESS_CACHE_BACKEND` in [src/paperless/settings/__init__.py](../../src/paperless/settings/__init__.py). What is the default? What happens if you forget to set Redis as the cache backend and deploy with multiple Granian workers?
 
 4. Granian uses `uvloop` when available. What does `uvloop` do that Python's default asyncio event loop doesn't? Why does it matter for a document management system with many concurrent WebSocket connections?
 

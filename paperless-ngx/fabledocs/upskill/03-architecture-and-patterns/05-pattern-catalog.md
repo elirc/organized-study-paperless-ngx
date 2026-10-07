@@ -135,7 +135,7 @@ Real example: [serialisers.py#L103-L122](../../../src/documents/serialisers.py#L
 Second example: `full_perms` toggling permission detail (same wiring)
 Failure modes: clients depending on optional fields; cache keys ignoring the fields param.
 Interview angle: REST payload shaping vs GraphQL — argue when each wins.
-Drill: which fields does the document *list* UI actually request? (Check the network call built in [document.service.ts](../../../src-ui/src/app/services/rest/document.service.ts#L160-L260).)
+Drill: which fields does the document *list* UI actually request? Start at `listFiltered` / `listAllFilteredIds` in [document.service.ts](../../../src-ui/src/app/services/rest/document.service.ts#L173-L194) — the latter sends `fields: 'id'` — then find the extra params the list view adds ([document-list-view.service.ts](../../../src-ui/src/app/services/document-list-view.service.ts#L316): `truncate_content`, `include_selection_data`). **Check:** the main list call does *not* pass `fields`, so the server serializes every field and the UI hides columns client-side via `displayFields` — confirm or refute that from the code, and estimate the payload cost.
 
 ## Pattern 14: Event hooks with user extension points
 

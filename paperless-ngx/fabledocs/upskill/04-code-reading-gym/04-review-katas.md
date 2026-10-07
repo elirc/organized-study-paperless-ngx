@@ -26,7 +26,7 @@ Expected findings — Blocking: `cache_page` caches *across users* → permissio
 Fake diff summary: adds `autoretry_for=(Exception,), max_retries=5` to `consume_file`.
 Files this resembles: [tasks.py#L123-L220](../../../src/documents/tasks.py#L123-L220)
 Expected findings — Blocking: consumption is not idempotent end-to-end — duplicates rejected by checksum would make retries fail differently, and partial failures (post-commit) would *re-consume and duplicate*; original file may already be deleted (L737-L743) so retry input is gone. Important: retrying `Exception` includes permanent errors (unsupported type) — wasted work, confusing task history. Optional: retry only preflight-stage IO errors.
-This kata's lesson is the sentence from [03-.../04](../../03-architecture-and-patterns/04-side-effects-async-and-reliability.md): *retry policy must follow idempotency.*
+This kata's lesson is the sentence from [03-.../04](../03-architecture-and-patterns/04-side-effects-async-and-reliability.md): *retry policy must follow idempotency.*
 
 ## Kata 4: "Let workflows call internal services"
 

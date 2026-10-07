@@ -46,7 +46,7 @@ Document titles and content are not rendered as raw HTML in the Angular frontend
 
 Workflow webhook actions send HTTP requests to user-configured URLs:
 
-[src/documents/workflows/actions.py](../src/documents/workflows/actions.py) — `execute_webhook_action` sends an HTTP POST to the workflow action's target URL.
+[src/documents/workflows/actions.py](../../src/documents/workflows/actions.py) — `execute_webhook_action` sends an HTTP POST to the workflow action's target URL.
 
 A user can configure a webhook URL of `http://169.254.169.254/latest/meta-data/` (AWS metadata endpoint) or `http://localhost:5432/` (internal database). There is no URL allowlist, scheme restriction, or SSRF defense. This is a known risk in webhook-based systems.
 
@@ -54,7 +54,7 @@ Mitigation if you add this feature: validate the URL against an allowlist of sch
 
 **Template injection in workflow title templates:**
 
-[src/documents/workflows/mutations.py](../src/documents/workflows/mutations.py) — `parse_w_workflow_placeholders` renders user-defined templates with document data. Verify whether this uses Jinja2 or Django's template engine and whether unsafe operations are available. If `{{ 7*7 }}` evaluates to `49` in a title template, Jinja2's default sandbox is not active.
+[src/documents/workflows/mutations.py](../../src/documents/workflows/mutations.py) — `parse_w_workflow_placeholders` renders user-defined templates with document data. Verify whether this uses Jinja2 or Django's template engine and whether unsafe operations are available. If `{{ 7*7 }}` evaluates to `49` in a title template, Jinja2's default sandbox is not active.
 
 **Redis trust model:**
 
@@ -142,10 +142,10 @@ When reviewing new code, verify:
 
 ## Drills
 
-1. Find `execute_webhook_action` in [src/documents/workflows/actions.py](../src/documents/workflows/actions.py). Does it validate the URL scheme? Does it block private IP ranges? What is the full SSRF attack path?
+1. Find `execute_webhook_action` in [src/documents/workflows/actions.py](../../src/documents/workflows/actions.py). Does it validate the URL scheme? Does it block private IP ranges? What is the full SSRF attack path?
 
 2. `parse_w_workflow_placeholders` renders a template string. Open its implementation and determine: is it using Jinja2 or Django templates? If Jinja2, is `jinja2.sandbox.SandboxedEnvironment` used? What happens if a user sets a workflow title template to `{{ config.__class__.__mro__[-1].__subclasses__() }}`?
 
 3. The consume folder is a trust boundary. If you deploy paperless-ngx on a shared server where another user can write to the consume folder, what attacks are possible? What mitigations would you apply?
 
-4. Review `set_permissions_for_object` in [src/documents/permissions.py](../src/documents/permissions.py). The `merge` parameter controls whether existing permissions are preserved. Find all call sites where `merge=False` is used. For each, verify whether the caller correctly handles the case where the document already has permissions that should be preserved.
+4. Review `set_permissions_for_object` in [src/documents/permissions.py](../../src/documents/permissions.py). The `merge` parameter controls whether existing permissions are preserved. Find all call sites where `merge=False` is used. For each, verify whether the caller correctly handles the case where the document already has permissions that should be preserved.

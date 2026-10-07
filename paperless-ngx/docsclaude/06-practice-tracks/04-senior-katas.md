@@ -21,7 +21,7 @@ These are design and reasoning challenges. The goal is not to produce a correct 
 
 ## Kata 2: Distributed Transaction Problem
 
-**The situation:** The consumption pipeline does: (1) `transaction.atomic()` to write the document, (2) file move outside the transaction, (3) search index update via signal. These are three separate operations that cannot all be atomic.
+**The situation:** The consumption pipeline (`src/documents/consumer.py:586-758`) opens one `transaction.atomic()` and, inside it: (1) writes the document row, (2) fires `document_consumption_finished`, whose receivers include the search-index update (`add_to_index`) and workflow webhooks, (3) writes the original/thumbnail/archive files under a `FileLock`, then (4) deletes the input file. The DB part can roll back; the files, the index write and any enqueued webhook cannot. These are separate stores that cannot all be atomic.
 
 **The question:** Design a recovery mechanism better than the current sanity checker. Your design should:
 1. Detect inconsistencies automatically (not require a periodic sanity check)
@@ -29,7 +29,7 @@ These are design and reasoning challenges. The goal is not to produce a correct 
 3. Handle the case where the search index is out of sync with the database
 4. Be implementable without changing the core transaction structure
 
-**Strong answer indicators:** Proposes a state machine on the `PaperlessTask` or `Document` model (e.g., `status` field with `CONSUMING`, `CONSUMED`, `FAILED` states). Notes that "file missing" is expected during a short window after the transaction commits. Proposes a delayed check (run after N minutes) rather than an immediate check. Identifies that search index sync is a separate problem from file sync. Avoids proposing a two-phase commit (correct instinct: too complex for this use case).
+**Strong answer indicators:** Proposes a state machine on the `PaperlessTask` or `Document` model (e.g., `status` field with `CONSUMING`, `CONSUMED`, `FAILED` states). Notes the inverse window too: files are written *before* the commit, so "file present, no committed row" is expected briefly during consumption and permanently after a rollback. Proposes a delayed check (run after N minutes) rather than an immediate check. Identifies that search index sync is a separate problem from file sync. Avoids proposing a two-phase commit (correct instinct: too complex for this use case).
 
 ---
 

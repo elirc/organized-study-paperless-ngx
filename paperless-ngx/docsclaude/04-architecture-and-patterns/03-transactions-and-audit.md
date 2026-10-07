@@ -6,32 +6,22 @@
 
 The codebase's critical transaction is in `ConsumerPlugin.run()`:
 
-[src/documents/consumer.py:586-650](../src/documents/consumer.py#L586-L650):
-```python
-with transaction.atomic():
-    document = self._store(
-        text=text, date=date, page_count=page_count, mime_type=mime_type
-    )
-```
+[src/documents/consumer.py:586-758](../../src/documents/consumer.py#L586-L758) — one `with transaction.atomic():` block that is much bigger than it first looks. In order, **all of this runs inside it**:
 
-`_store()` creates the document row, assigns tags, sets permissions, and writes custom fields. All of this happens atomically — either everything is written or nothing is.
+1. Row creation — `_store(...)` for a new document, or `_create_version_from_root(...)` + `save()` + a manual audit `LogEntry` for a new version (lines 589-648).
+2. `document_consumption_finished.send(...)` (lines 656-664) — i.e. all eight receivers wired in `apps.py:24-31`: inbox tags, classifier-driven correspondent/type/tags/storage path, `add_to_index`, `run_workflows_added`, and the LLM-index hook.
+3. File placement under `FileLock(settings.MEDIA_LOCK)` — `_write()` of the original, the thumbnail and the archive PDF into their final paths (lines 668-724). The code comment is explicit: *"After everything is in the database, copy the files into place. If this fails, we'll also rollback the transaction."*
+4. A final `document.save()` (line 729), the `document_updated` signal for versions, and **deletion of the input file and working copy** (`unlink()`, lines 737-748).
 
-**What's inside the transaction:**
-- `Document.objects.create()`
-- `document.tags.add(...)` (M2M through table writes)
-- `set_permissions_for_object(...)` (guardian permission rows)
+Only progress messages and the `except` branch sit outside.
 
-**What's outside the transaction:**
-- File operations (the working copy is in a tempdir)
-- The final file move to `ORIGINALS_DIR` — this happens after the transaction commits
+**The design question:** files can't take part in a DB transaction, so which failure mode do you prefer?
 
-**The design question:** Should file operations be inside or outside the transaction?
+- If any step *before commit* raises, the DB rolls back — but files already written in step 3 stay on disk as orphans. The sanity checker (`sanity_checker.py`) is the compensating mechanism that reports them.
+- If the *commit itself* fails (connection drop, serialization error), the input file has already been unlinked in step 4 — the only surviving copy is the orphan written in step 3.
+- The transaction stays open across classifier matching, search indexing and file I/O, so on slow storage (NFS) it holds row locks for seconds.
 
-Inside: if the DB write fails, the file is never moved. Clean, no orphans. But file operations can be slow (NFS, network storage) and the transaction holds a DB lock during the file I/O.
-
-Outside: the file is moved after the DB write. If the post-transaction code crashes between the move and the record save, you have a file without a DB record (orphan), or a DB record without a file (phantom). The sanity checker (`sanity_checker.py`) detects and reports these orphans.
-
-The codebase chose "outside" for performance reasons. The sanity checker is the compensating mechanism.
+> **Senior-review finding — side effects escape the transaction.** There is no `transaction.on_commit` anywhere in non-test `src/` (grep it). So inside this block, `run_workflows_added` can reach the webhook action, which builds the payload eagerly (including the file bytes when `include_document` is set) and calls `send_webhook.apply_async(...)` immediately ([src/documents/workflows/actions.py:245-263](../../src/documents/workflows/actions.py#L245-L263)); `add_or_update_document_in_llm_index` likewise enqueues at [src/documents/signals/handlers.py:1331-1339](../../src/documents/signals/handlers.py#L1331-L1339). If a later step rolls back, an external system has already been told about a document that does not exist. **Check:** list every receiver in `apps.py:24-31` and classify each as "DB-only (rolls back cleanly)", "external effect (escapes)", or "index write (separate store)". Then sketch the smallest change that defers only the escaping ones.
 
 ---
 
@@ -39,7 +29,7 @@ The codebase chose "outside" for performance reasons. The sanity checker is the 
 
 Audit logging is enabled when `settings.AUDIT_LOG_ENABLED` is `True`. The `django-auditlog` library records create/update/delete events for registered models.
 
-[src/documents/models.py:18-19](../src/documents/models.py#L18-L19):
+[src/documents/models.py:18-19](../../src/documents/models.py#L18-L19):
 ```python
 if settings.AUDIT_LOG_ENABLED:
     from auditlog.registry import auditlog
@@ -49,7 +39,7 @@ This conditional import is necessary because `auditlog.registry` registers model
 
 The audit log is used in two places:
 1. **Automatic:** `auditlog.registry.register(Document)` captures all model changes via Django signals
-2. **Manual:** `LogEntry.objects.log_create(instance, ...)` for custom events like version additions ([src/documents/consumer.py:630-641](../src/documents/consumer.py#L630-L641))
+2. **Manual:** `LogEntry.objects.log_create(instance, ...)` for custom events like version additions ([src/documents/consumer.py:630-641](../../src/documents/consumer.py#L630-L641))
 
 ---
 
@@ -68,7 +58,7 @@ with transaction.atomic():
 
 This is the correct way to dispatch Celery tasks that depend on newly created data. Without `on_commit`, the task might execute before the transaction commits, and the worker can't find the just-created object (it's not visible yet because the transaction is open).
 
-The paperless-ngx codebase uses `transaction.on_commit()` in some signal handlers. Check the signal handler code to see which side effects (webhook dispatch, WebSocket messages) use it and which don't.
+The paperless-ngx codebase does **not** use `transaction.on_commit()` anywhere outside tests — webhook dispatch, LLM-index updates and WebSocket progress messages are all sent immediately, even from inside the consumer's atomic block (see the finding above).
 
 ---
 
@@ -76,7 +66,7 @@ The paperless-ngx codebase uses `transaction.on_commit()` in some signal handler
 
 When a Celery task saves a document with an audit log entry, who is the "actor"? The task doesn't have a request object with a user.
 
-[src/documents/consumer.py:605-620](../src/documents/consumer.py#L605-L620):
+[src/documents/consumer.py:605-620](../../src/documents/consumer.py#L605-L620):
 ```python
 if settings.AUDIT_LOG_ENABLED and self.metadata.actor_id is not None:
     actor = User.objects.filter(pk=self.metadata.actor_id).first()
@@ -129,8 +119,8 @@ The contrast: "fail-open" design would accept unknown file types and try to proc
 
 2. The sanity checker (`src/documents/sanity_checker.py`) detects orphaned files and orphaned DB records. Read how it detects them. Would it detect a file that was renamed on disk but not in the DB?
 
-3. Find `transaction.on_commit` in the signal handlers. Which side effects use it and which don't? For the ones that don't, what is the failure mode if the transaction rolls back after they run?
+3. Run `grep -rn "on_commit" src --include=*.py` and confirm it only hits tests. Then, for each `apply_async` reachable from the consumer's atomic block (`workflows/actions.py:256`, `signals/handlers.py:1339`), state the failure mode if the transaction rolls back after it runs, and whether the task re-reads the DB (fails with `DoesNotExist`) or carries its payload with it (succeeds against a ghost).
 
-4. Open `LogEntry.objects.log_create` at [src/documents/consumer.py:630-641](../src/documents/consumer.py#L630-L641). What data does it log for a version addition? Is this enough to reconstruct a document's version history?
+4. Open `LogEntry.objects.log_create` at [src/documents/consumer.py:630-641](../../src/documents/consumer.py#L630-L641). What data does it log for a version addition? Is this enough to reconstruct a document's version history?
 
 5. The `AUDIT_LOG_ENABLED` setting conditionally imports and registers models. What happens if you set `AUDIT_LOG_ENABLED=True` in tests that normally run with it disabled? Write the test setup needed to test audit log entries.

@@ -59,7 +59,7 @@ Design a caching strategy:
 2. What events should invalidate the cache?
 3. Should you use the `default` cache or `read-cache`? Why?
 4. What TTL? What are the trade-offs of short vs. long TTL?
-5. Write a `get_preview_cache_key(document_id: int) -> str` function and a `clear_preview_cache(document_id: int) -> None` function that fits the pattern in [src/documents/caching.py](../src/documents/caching.py).
+5. Write a `get_preview_cache_key(document_id: int) -> str` function and a `clear_preview_cache(document_id: int) -> None` function that fits the pattern in [src/documents/caching.py](../../src/documents/caching.py).
 
 **Rubric:** A strong answer uses the document's `checksum` or `modified` timestamp in the cache key (or verifies the checksum on read). It identifies `document.save()` as the invalidation trigger and explains where `clear_preview_cache` should be called (in the `clear_document_caches` function). It chooses the `default` cache for document-level data (separate from query-level cachalot) and justifies the TTL choice.
 
@@ -67,7 +67,7 @@ Design a caching strategy:
 
 ## Exercise 4.5 — Pattern Identification
 
-Read the `run_workflows` function in [src/documents/signals/handlers.py:854-998](../src/documents/signals/handlers.py#L854-L998).
+Read the `run_workflows` function in [src/documents/signals/handlers.py:854-998](../../src/documents/signals/handlers.py#L854-L998).
 
 1. The function has two distinct code paths controlled by `use_overrides = overrides is not None`. Name the design pattern this implements and explain why having two code paths in one function is justified (or not) here.
 

@@ -6,7 +6,7 @@ This document is an honest assessment of what this curriculum gets right, what i
 
 ## What This Curriculum Does Well
 
-**It teaches from real code, not toy examples.** Every pattern is anchored to a specific file and line range. The reader can verify every claim by opening the source. This is harder to write but substantially more valuable than abstract explanations.
+**It teaches from real code, not toy examples.** Every pattern is anchored to a specific file and line range, so the reader can verify claims by opening the source — and should: a 2026-10 review pass found that the original transaction story was backwards (files are written and the input deleted *inside* `consumer.py`'s atomic block, not after commit), that `transaction.on_commit` — presented as a pattern in use — has zero non-test hits, that `DocumentViewSet.get_queryset` does no permission filtering (a filter backend does), that `@pytest.mark.live` tests do run in CI, and that almost every repo link was one `../` short. All are corrected in place.
 
 **It teaches the why, not just the what.** The `transaction.atomic()` module doesn't just say "use transactions" — it explains what's inside the transaction, what's outside, and the performance trade-off that drove the design decision. The reader learns to reason about new situations, not just apply memorized patterns.
 

@@ -25,10 +25,11 @@ This is the most important block. Do not skip it.
 
 **Step 1: The Celery task entry point**
 
-Open [src/documents/tasks.py:124-200](../src/documents/tasks.py#L124-L200). The `consume_file` task is the entry point for all document consumption. Read the plugin list:
+Open [src/documents/tasks.py:124-200](../src/documents/tasks.py#L124-L200). The `consume_file` task is the entry point for all document consumption. Read the plugin list (lines 140-155) — there are **two** chains, chosen by whether the input is a new version of an existing document (`input_doc.root_document_id`):
 ```
-ConsumerPreflightPlugin → AsnCheckPlugin → CollatePlugin → BarcodePlugin
-→ AsnCheckPlugin (again) → WorkflowTriggerPlugin → ConsumerPlugin
+new version:  ConsumerPreflightPlugin → ConsumerPlugin
+new document: ConsumerPreflightPlugin → AsnCheckPlugin → CollatePlugin → BarcodePlugin
+              → AsnCheckPlugin (again, after barcodes) → WorkflowTriggerPlugin → ConsumerPlugin
 ```
 Each plugin is an instance of `ConsumeTaskPlugin`. Read the base class at [src/documents/plugins/base.py](../src/documents/plugins/base.py). Note the `able_to_run` / `setup` / `run` / `cleanup` lifecycle — this is a Strategy pattern with a twist.
 
@@ -42,19 +43,19 @@ Open [src/documents/consumer.py:408-700](../src/documents/consumer.py#L408-L700)
 - `transaction.atomic()` save
 - Post-save: `document_consumption_finished` signal
 
-Note line 572: the classifier is loaded inside the consumer rather than injected. The comment acknowledges this is a design compromise. This is what real code looks like.
+Note lines 573-577: the classifier is loaded inside the consumer (`load_classifier()`) rather than injected; the `TODO: I don't really like to do this here` comment acknowledges the compromise. This is what real code looks like.
 
 **Step 3: Signal handlers**
 
-Open [src/documents/signals/handlers.py:80-200](../src/documents/signals/handlers.py#L80-L200). `add_inbox_tags`, `set_correspondent`, `set_document_type`, `set_tags` all run as signal receivers connected to `document_consumption_finished`. They run synchronously, in the Celery worker, after the document is saved.
+Open [src/documents/signals/handlers.py:80-200](../src/documents/signals/handlers.py#L80-L200). `add_inbox_tags`, `set_correspondent`, `set_document_type`, `set_tags` are four of the eight receivers wired to `document_consumption_finished` in [src/documents/apps.py:24-31](../src/documents/apps.py#L24-L31) (the others: `set_storage_path`, `add_to_index`, `run_workflows_added`, `add_or_update_document_in_llm_index`). Django signals are synchronous, so all eight run in the Celery worker, in connection order, after the row is saved but **inside the consumer's still-open transaction** (see `04-architecture-and-patterns/03-transactions-and-audit.md`).
 
 **Step 4: The API that the frontend calls**
 
-Open [src/documents/views.py:1-50](../src/documents/views.py#L1-L50) and [src/paperless/urls.py:70-120](../src/paperless/urls.py#L70-L120). Documents are served by `UnifiedSearchViewSet`. Find its class definition in views.py. Look at `get_queryset` — notice how it filters based on the current user's permissions.
+Open [src/paperless/urls.py:70-120](../src/paperless/urls.py#L70-L120): `/api/documents/` is registered to `UnifiedSearchViewSet` (line 73), which subclasses `DocumentViewSet` ([src/documents/views.py:2233](../src/documents/views.py#L2233) and [:943](../src/documents/views.py#L943)). Look at `DocumentViewSet.get_queryset` (line 1035) — it does **not** filter by user at all; it only hides version rows (`root_document__isnull=True`) and annotates/prefetches. Per-user visibility comes from the `ObjectOwnedOrGrantedPermissionsFilter` entry in `filter_backends` (lines 956-961), and per-object checks from `PaperlessObjectPermissions` in `permission_classes` (line 955). **Check:** name what a new action on this viewset would leak if it called `self.get_queryset()` directly instead of `self.filter_queryset(self.get_queryset())`.
 
 **Step 5: The Angular service**
 
-Open [src-ui/src/app/services/rest/document.service.ts](../src-ui/src/app/services/rest/document.service.ts) and [src-ui/src/app/services/rest/abstract-paperless-service.ts](../src-ui/src/app/services/rest/abstract-paperless-service.ts). The `AbstractPaperlessService` base provides `list`, `get`, `create`, `update`, `delete`, and a naive in-memory cache (`listAll` with `shareReplay`). Notice the cache is never invalidated across HTTP operations except by calling `clearCache()` — a fragility noted in module 02.
+Open [src-ui/src/app/services/rest/document.service.ts](../src-ui/src/app/services/rest/document.service.ts) and [src-ui/src/app/services/rest/abstract-paperless-service.ts](../src-ui/src/app/services/rest/abstract-paperless-service.ts). The `AbstractPaperlessService` base provides `list`, `get`, `create`, `update`, `patch`, `delete`, and a naive in-memory cache (`listAll` with `shareReplay`, lines 79-96). `create`/`delete`/`update`/`patch` each call `clearCache()` (lines 145-162) — but *before* the HTTP request is even subscribed, so a `listAll()` issued while the write is in flight re-fetches and caches the pre-write list. Nothing clears the cache when another tab or user changes data. A fragility noted in module 02.
 
 **Step 6: WebSocket progress**
 
@@ -69,7 +70,7 @@ While a document is being consumed, the frontend shows a progress indicator. Fin
 1. Read [src/documents/tests/conftest.py](../src/documents/tests/conftest.py). Note the `paperless_dirs` fixture — tests run against real temporary directories, not mocked file I/O. This is deliberate: the file-handling code is non-trivial and mocking it would obscure real bugs.
 2. Read [src/documents/tests/factories.py](../src/documents/tests/factories.py) (first 60 lines). Factory Boy is used for test data. Look at `DocumentFactory` — it generates complete, valid document objects for tests without needing a real file consumed.
 3. Open [src/documents/tests/test_api_documents.py](../src/documents/tests/test_api_documents.py) and scan the first 100 lines. Notice the pattern: create user → create document via factory → make API call → assert response. The test hits the real Django ORM and real SQLite — no mocks for the database layer.
-4. Look at the `@pytest.mark.live` markers in the test files. These tests require running Gotenberg, Tika, or Greenmail (a mail server). They are excluded from normal CI and run separately.
+4. Look at the `@pytest.mark.live` markers in the test files (declared in [pyproject.toml](../pyproject.toml) under `markers`, alongside `gotenberg`, `tika`, `greenmail`, `nginx`). These tests need real Gotenberg/Tika/Greenmail/nginx services. They are **not** excluded in CI: [ci-backend.yml](../.github/workflows/ci-backend.yml) starts `docker/compose/docker-compose.ci-test.yml` and then runs a bare `pytest`, so live tests run there. Locally, deselect them with `pytest -m "not live"` unless you have those services up. **Check:** confirm `addopts` in `pyproject.toml` contains no `-m` filter, and name the compose file that provides the services.
 
 ---
 

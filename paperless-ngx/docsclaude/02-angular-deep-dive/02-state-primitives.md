@@ -35,7 +35,7 @@ current$.next(2)  // logs "A: 2", "B: 2"
 
 ## The `Subject` as an Unsubscribe Mechanism
 
-[src-ui/src/app/services/document-list-view.service.ts:127](../src-ui/src/app/services/document-list-view.service.ts#L127):
+[src-ui/src/app/services/document-list-view.service.ts:127](../../src-ui/src/app/services/document-list-view.service.ts#L127):
 ```typescript
 private unsubscribeNotifier: Subject<any> = new Subject()
 ```
@@ -66,7 +66,7 @@ Angular state lives in one of four places. Knowing where state belongs is a seni
 
 ## `DocumentListViewService`: State Architecture in Practice
 
-[src-ui/src/app/services/document-list-view.service.ts](../src-ui/src/app/services/document-list-view.service.ts) is the best example of service-level state in this codebase. It holds:
+[src-ui/src/app/services/document-list-view.service.ts](../../src-ui/src/app/services/document-list-view.service.ts) is the best example of service-level state in this codebase. It holds:
 
 - `listViewStates: Map<number, ListViewState>` — one state per saved view ID (`null` = default list)
 - `_activeSavedViewId: number` — which view is active
@@ -129,7 +129,7 @@ The paperless-ngx codebase uses signals minimally as of this writing — it pred
 
 ## Drills
 
-1. Open [src-ui/src/app/services/document-list-view.service.ts](../src-ui/src/app/services/document-list-view.service.ts). The service stores `listViewStates: Map<number, ListViewState>`. What is the key? What does `null` as a key mean? How many `ListViewState` objects can coexist at once?
+1. Open [src-ui/src/app/services/document-list-view.service.ts](../../src-ui/src/app/services/document-list-view.service.ts). The service stores `listViewStates: Map<number, ListViewState>`. What is the key? What does `null` as a key mean? How many `ListViewState` objects can coexist at once?
 
 2. Find a `BehaviorSubject` in any service in the codebase. Identify its initial value. Is that initial value "safe" — i.e., does it represent a valid, renderable state, or does the template need to guard against it?
 
